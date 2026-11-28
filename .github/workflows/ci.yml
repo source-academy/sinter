@@ -66,6 +66,8 @@ jobs:
           cache-dependency-path: ./devices/wasm/web/yarn.lock
       - name: Setup Emscripten
         uses: mymindstorm/setup-emsdk@v14
+      - name: Install TypeScript (emcc --emit-tsd needs tsc)
+        run: npm install --global typescript@5
       - name: Install dependencies
         working-directory: devices/wasm/web
         run: yarn install --frozen-lockfile
