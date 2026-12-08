@@ -1640,7 +1640,12 @@ static bool siparse_int(const char *str, int radix, double *out) {
     str += 2;
   }
 
-  double value = 0;
+  // Digits are accumulated exactly in a 64-bit integer, and converted to floating point once.
+  // Multiplying in floating point would round at every step on targets where double is only
+  // 32 bits wide (AVR). Only a number too long for 64 bits falls back to floating point.
+  uint64_t exact = 0;
+  double inexact = 0;
+  bool overflowed = false;
   bool any = false;
   for (;; ++str) {
     int digit;
@@ -1656,13 +1661,22 @@ static bool siparse_int(const char *str, int radix, double *out) {
     if (digit >= radix) {
       break;
     }
-    value = value * radix + digit;
+    if (!overflowed && exact > (UINT64_MAX - (uint64_t) digit) / (uint64_t) radix) {
+      overflowed = true;
+      inexact = (double) exact;
+    }
+    if (overflowed) {
+      inexact = inexact * radix + digit;
+    } else {
+      exact = exact * (uint64_t) radix + (uint64_t) digit;
+    }
     any = true;
   }
 
   if (!any) {
     return false;
   }
+  double value = overflowed ? inexact : (double) exact;
   *out = negative ? -value : value;
   return true;
 }
