@@ -1599,6 +1599,56 @@ static sinanbox_t sivmfn_prim_noop(uint8_t argc, sinanbox_t *argv) {
 
 uint64_t (*sinter_get_time_ms)(void) = NULL;
 
+/**
+ * Parse an integer the way JavaScript's parseInt does: optional leading whitespace and sign,
+ * an optional 0x/0X prefix when the radix is 16, then as many valid digits as there are.
+ * Trailing characters are ignored. Returns false if there is no valid digit.
+ *
+ * The value is accumulated in a double, not a long: it does not saturate on overflow
+ * (a long is only 32 bits on some targets) and it is exact for every value that fits an int.
+ */
+static bool siparse_int(const char *str, int radix, double *out) {
+  while (*str == ' ' || (*str >= '\t' && *str <= '\r')) {
+    ++str;
+  }
+
+  bool negative = false;
+  if (*str == '+' || *str == '-') {
+    negative = *str == '-';
+    ++str;
+  }
+
+  if (radix == 16 && str[0] == '0' && (str[1] == 'x' || str[1] == 'X')) {
+    str += 2;
+  }
+
+  double value = 0;
+  bool any = false;
+  for (;; ++str) {
+    int digit;
+    if (*str >= '0' && *str <= '9') {
+      digit = *str - '0';
+    } else if (*str >= 'a' && *str <= 'z') {
+      digit = *str - 'a' + 10;
+    } else if (*str >= 'A' && *str <= 'Z') {
+      digit = *str - 'A' + 10;
+    } else {
+      break;
+    }
+    if (digit >= radix) {
+      break;
+    }
+    value = value * radix + digit;
+    any = true;
+  }
+
+  if (!any) {
+    return false;
+  }
+  *out = negative ? -value : value;
+  return true;
+}
+
 static sinanbox_t sivmfn_prim_parse_int(uint8_t argc, sinanbox_t *argv) {
   CHECK_ARGC(2);
 
@@ -1607,45 +1657,32 @@ static sinanbox_t sivmfn_prim_parse_int(uint8_t argc, sinanbox_t *argv) {
     return NANBOX_OFEMPTY();
   }
 
-  int32_t radix = 0;
+  // Compare in floating point first: casting an out-of-range float to int32_t is undefined.
+  float radix_f;
   if (NANBOX_ISINT(argv[1])) {
-    radix = NANBOX_INT(argv[1]);
+    radix_f = (float) NANBOX_INT(argv[1]);
   } else if (NANBOX_ISFLOAT(argv[1])) {
-    float fv = NANBOX_FLOAT(argv[1]);
-    if (!isfinite(fv) || truncf(fv) != fv) {
-      sifault(sinter_fault_type);
-      return NANBOX_OFEMPTY();
-    }
-    radix = (int32_t) fv;
+    radix_f = NANBOX_FLOAT(argv[1]);
   } else {
     sifault(sinter_fault_type);
     return NANBOX_OFEMPTY();
   }
 
-  if (radix < 2 || radix > 36) {
+  if (!(radix_f >= 2.0f && radix_f <= 36.0f) || truncf(radix_f) != radix_f) {
     sifault(sinter_fault_type);
     return NANBOX_OFEMPTY();
   }
+  int radix = (int) radix_f;
 
-  const char *str = sistrobj_tocharptr(SIHEAP_NANBOXTOPTR(argv[0]));
-  char *endptr = NULL;
-  errno = 0; 
-  long result = strtol(str, &endptr, radix);
-
-  if (endptr == str) {
+  double result;
+  if (!siparse_int(sistrobj_tocharptr(SIHEAP_NANBOXTOPTR(argv[0])), radix, &result)) {
     return NANBOX_CANONICAL_NAN;
-  }
-
-  if (errno == ERANGE) {
-    // strtol overflowed, return as float instead
-    return NANBOX_OFFLOAT((float) result);
   }
 
   if (result >= NANBOX_INTMIN && result <= NANBOX_INTMAX) {
     return NANBOX_OFINT((int32_t) result);
-  } else {
-    return NANBOX_OFFLOAT((float) result);
   }
+  return NANBOX_OFFLOAT((float) result);
 }
 
 static sinanbox_t sivmfn_prim_runtime(uint8_t argc, sinanbox_t *argv) {
