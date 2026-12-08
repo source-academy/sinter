@@ -5,6 +5,7 @@
 #include <string.h>
 #include <limits.h>
 #include <math.h>
+#include <errno.h>
 
 #include <sinter/nanbox.h>
 #include <sinter/fault.h>
@@ -1596,6 +1597,140 @@ static sinanbox_t sivmfn_prim_noop(uint8_t argc, sinanbox_t *argv) {
   return NANBOX_OFUNDEF();
 }
 
+uint64_t (*sinter_get_time_ms)(void) = NULL;
+
+/**
+ * Parse an integer the way JavaScript's parseInt does: optional leading whitespace and sign,
+ * an optional 0x/0X prefix when the radix is 16, then as many valid digits as there are.
+ * Trailing characters are ignored. Returns false if there is no valid digit.
+ *
+ * The value is accumulated in a double, not a long: it does not saturate on overflow
+ * (a long is only 32 bits on some targets) and it is exact for every value that fits an int.
+ */
+static size_t siparse_whitespace_length(const unsigned char *s) {
+  // ASCII: tab, newline, vertical tab, form feed, carriage return, space
+  if (s[0] == ' ' || (s[0] >= '\t' && s[0] <= '\r')) {
+    return 1;
+  }
+  // The other ECMAScript whitespace and line terminator characters, as UTF-8
+  if (s[0] == 0xC2 && s[1] == 0xA0) return 2;                                  // U+00A0
+  if (s[0] == 0xE1 && s[1] == 0x9A && s[2] == 0x80) return 3;                  // U+1680
+  if (s[0] == 0xE2 && s[1] == 0x80 &&
+      ((s[2] >= 0x80 && s[2] <= 0x8A) ||                                       // U+2000..U+200A
+       s[2] == 0xA8 || s[2] == 0xA9 || s[2] == 0xAF)) return 3;                // U+2028, 2029, 202F
+  if (s[0] == 0xE2 && s[1] == 0x81 && s[2] == 0x9F) return 3;                  // U+205F
+  if (s[0] == 0xE3 && s[1] == 0x80 && s[2] == 0x80) return 3;                  // U+3000
+  if (s[0] == 0xEF && s[1] == 0xBB && s[2] == 0xBF) return 3;                  // U+FEFF
+  return 0;
+}
+
+static bool siparse_int(const char *str, int radix, double *out) {
+  size_t ws;
+  while ((ws = siparse_whitespace_length((const unsigned char *) str)) != 0) {
+    str += ws;
+  }
+
+  bool negative = false;
+  if (*str == '+' || *str == '-') {
+    negative = *str == '-';
+    ++str;
+  }
+
+  if (radix == 16 && str[0] == '0' && (str[1] == 'x' || str[1] == 'X')) {
+    str += 2;
+  }
+
+  // Digits are accumulated exactly in a 64-bit integer, and converted to floating point once.
+  // Multiplying in floating point would round at every step on targets where double is only
+  // 32 bits wide (AVR). Only a number too long for 64 bits falls back to floating point.
+  uint64_t exact = 0;
+  double inexact = 0;
+  bool overflowed = false;
+  bool any = false;
+  for (;; ++str) {
+    int digit;
+    if (*str >= '0' && *str <= '9') {
+      digit = *str - '0';
+    } else if (*str >= 'a' && *str <= 'z') {
+      digit = *str - 'a' + 10;
+    } else if (*str >= 'A' && *str <= 'Z') {
+      digit = *str - 'A' + 10;
+    } else {
+      break;
+    }
+    if (digit >= radix) {
+      break;
+    }
+    if (!overflowed && exact > (UINT64_MAX - (uint64_t) digit) / (uint64_t) radix) {
+      overflowed = true;
+      inexact = (double) exact;
+    }
+    if (overflowed) {
+      inexact = inexact * radix + digit;
+    } else {
+      exact = exact * (uint64_t) radix + (uint64_t) digit;
+    }
+    any = true;
+  }
+
+  if (!any) {
+    return false;
+  }
+  double value = overflowed ? inexact : (double) exact;
+  *out = negative ? -value : value;
+  return true;
+}
+
+static sinanbox_t sivmfn_prim_parse_int(uint8_t argc, sinanbox_t *argv) {
+  CHECK_ARGC(2);
+
+  if (!NANBOX_ISPTR(argv[0]) || !siheap_is_string(SIHEAP_NANBOXTOPTR(argv[0]))) {
+    sifault(sinter_fault_type);
+    return NANBOX_OFEMPTY();
+  }
+
+  // Compare in floating point first: casting an out-of-range float to int32_t is undefined.
+  float radix_f;
+  if (NANBOX_ISINT(argv[1])) {
+    radix_f = (float) NANBOX_INT(argv[1]);
+  } else if (NANBOX_ISFLOAT(argv[1])) {
+    radix_f = NANBOX_FLOAT(argv[1]);
+  } else {
+    sifault(sinter_fault_type);
+    return NANBOX_OFEMPTY();
+  }
+
+  if (!(radix_f >= 2.0f && radix_f <= 36.0f) || truncf(radix_f) != radix_f) {
+    sifault(sinter_fault_type);
+    return NANBOX_OFEMPTY();
+  }
+  int radix = (int) radix_f;
+
+  double result;
+  if (!siparse_int(sistrobj_tocharptr(SIHEAP_NANBOXTOPTR(argv[0])), radix, &result)) {
+    return NANBOX_CANONICAL_NAN;
+  }
+
+  // Negative zero has no integer representation: keep it as a float.
+  if (result >= NANBOX_INTMIN && result <= NANBOX_INTMAX && !(result == 0 && signbit(result))) {
+    return NANBOX_OFINT((int32_t) result);
+  }
+  return NANBOX_OFFLOAT((float) result);
+}
+
+static sinanbox_t sivmfn_prim_runtime(uint8_t argc, sinanbox_t *argv) {
+  (void) argc; (void) argv;
+  if (sinter_get_time_ms) {
+    uint64_t t = sinter_get_time_ms();
+    if (t <= (uint64_t) NANBOX_INTMAX) {
+      return NANBOX_OFINT((int32_t) t);
+    }
+    return NANBOX_OFFLOAT((float) t);
+  }
+  return NANBOX_OFINT(0);
+}
+
+
 sivmfnptr_t sivmfn_primitives[] = {
   sivmfn_prim_accumulate,
   sivmfn_prim_append,
@@ -1666,11 +1801,11 @@ sivmfnptr_t sivmfn_primitives[] = {
   sivmfn_prim_math_trunc,
   sivmfn_prim_member,
   sivmfn_prim_pair,
-  /* parse_int */ sivmfn_prim_unimpl, // TODO: doesn't make sense without the ability to take input (prompt)
+  /* parse_int */ sivmfn_prim_parse_int,
   sivmfn_prim_remove,
   sivmfn_prim_remove_all,
   sivmfn_prim_reverse,
-  /* runtime */ sivmfn_prim_unimpl, // TODO: need to get time from host
+  /* runtime */ sivmfn_prim_runtime,
   sivmfn_prim_set_head,
   sivmfn_prim_set_tail,
   sivmfn_prim_stream,

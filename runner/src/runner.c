@@ -1,3 +1,5 @@
+#define _POSIX_C_SOURCE 200809L
+
 #include <stdio.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -8,9 +10,25 @@
 #include <unistd.h>
 #include <errno.h>
 
+#include <time.h>
 #include <sinter.h>
 
 #define eprintf(...) fprintf(stderr, __VA_ARGS__)
+
+static uint64_t monotonic_ms(void) {
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (uint64_t) ts.tv_sec * 1000u + (uint64_t) ts.tv_nsec / 1000000u;
+}
+
+// CLOCK_MONOTONIC counts from boot. The VM turns the value into a float32 once it is large,
+// which would make short intervals meaningless on a host that has been up for days, so
+// report the time since the runner started instead.
+static uint64_t start_ms;
+
+static uint64_t get_time_ms(void) {
+  return monotonic_ms() - start_ms;
+}
 
 static const char *fault_names[] = {
   "no fault",
@@ -94,6 +112,8 @@ int main(int argc, char *argv[]) {
   sinter_printer_string = print_string;
   sinter_printer_integer = print_integer;
   sinter_printer_flush = print_flush;
+  start_ms = monotonic_ms();
+  sinter_get_time_ms = get_time_ms;
 
   setup_internals();
 
