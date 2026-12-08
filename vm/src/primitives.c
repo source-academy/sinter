@@ -1607,9 +1607,27 @@ uint64_t (*sinter_get_time_ms)(void) = NULL;
  * The value is accumulated in a double, not a long: it does not saturate on overflow
  * (a long is only 32 bits on some targets) and it is exact for every value that fits an int.
  */
+static size_t siparse_whitespace_length(const unsigned char *s) {
+  // ASCII: tab, newline, vertical tab, form feed, carriage return, space
+  if (s[0] == ' ' || (s[0] >= '\t' && s[0] <= '\r')) {
+    return 1;
+  }
+  // The other ECMAScript whitespace and line terminator characters, as UTF-8
+  if (s[0] == 0xC2 && s[1] == 0xA0) return 2;                                  // U+00A0
+  if (s[0] == 0xE1 && s[1] == 0x9A && s[2] == 0x80) return 3;                  // U+1680
+  if (s[0] == 0xE2 && s[1] == 0x80 &&
+      ((s[2] >= 0x80 && s[2] <= 0x8A) ||                                       // U+2000..U+200A
+       s[2] == 0xA8 || s[2] == 0xA9 || s[2] == 0xAF)) return 3;                // U+2028, 2029, 202F
+  if (s[0] == 0xE2 && s[1] == 0x81 && s[2] == 0x9F) return 3;                  // U+205F
+  if (s[0] == 0xE3 && s[1] == 0x80 && s[2] == 0x80) return 3;                  // U+3000
+  if (s[0] == 0xEF && s[1] == 0xBB && s[2] == 0xBF) return 3;                  // U+FEFF
+  return 0;
+}
+
 static bool siparse_int(const char *str, int radix, double *out) {
-  while (*str == ' ' || (*str >= '\t' && *str <= '\r')) {
-    ++str;
+  size_t ws;
+  while ((ws = siparse_whitespace_length((const unsigned char *) str)) != 0) {
+    str += ws;
   }
 
   bool negative = false;
@@ -1679,7 +1697,8 @@ static sinanbox_t sivmfn_prim_parse_int(uint8_t argc, sinanbox_t *argv) {
     return NANBOX_CANONICAL_NAN;
   }
 
-  if (result >= NANBOX_INTMIN && result <= NANBOX_INTMAX) {
+  // Negative zero has no integer representation: keep it as a float.
+  if (result >= NANBOX_INTMIN && result <= NANBOX_INTMAX && !(result == 0 && signbit(result))) {
     return NANBOX_OFINT((int32_t) result);
   }
   return NANBOX_OFFLOAT((float) result);

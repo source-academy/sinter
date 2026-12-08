@@ -63,8 +63,10 @@ static void print_flush(bool is_error) {
 }
 
 /** Browser only: EV3/desktop use runner.c’s get_time_ms + clock_gettime. */
+static double wasm_start_ms;
+
 static uint64_t wasm_get_time_ms(void) {
-  return (uint64_t)emscripten_get_now();
+  return (uint64_t)(emscripten_get_now() - wasm_start_ms);
 }
 
 EMSCRIPTEN_KEEPALIVE
@@ -98,6 +100,7 @@ void siwasm_run(unsigned char *code, size_t code_size) {
   sinter_printer_integer = print_integer;
   sinter_printer_string = print_string;
   sinter_printer_flush = print_flush;
+  wasm_start_ms = emscripten_get_now();
   sinter_get_time_ms = wasm_get_time_ms;
 
   sinter_value_t result;
