@@ -1822,6 +1822,6 @@ sivmfnptr_t sivmfn_primitives[] = {
   sivmfn_prim_stream_tail,
   sivmfn_prim_stream_to_list,
   sivmfn_prim_tail,
-  /* stringify */ sivmfn_prim_unimpl, // TODO: do we want this?
-  /* prompt */ sivmfn_prim_unimpl // TODO: need to call out to host
+  /* stringify */ sivmfn_prim_unimpl, // TODO(#72): do we want this?
+  /* prompt */ sivmfn_prim_unimpl // TODO(#72): need to call out to host
 };

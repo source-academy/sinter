@@ -86,7 +86,7 @@ static inline void pop_array_args(siheap_array_t **array, address_t *index) {
     }
     *index = (address_t) t;
   } else if (NANBOX_ISFLOAT(indexv)) {
-    // TODO check if float is integral
+    // TODO(#71) check if float is integral
     float t = (address_t) NANBOX_FLOAT(indexv);
     if (t < 0) {
       sifault(sinter_fault_invalid_load);
@@ -274,7 +274,7 @@ static void main_loop(void) {
   return; \
 } } while (0)
 
-    // TODO: optimised _f variants
+    // TODO(#71): optimised _f variants
     case op_add_g:
     case op_add_f: {
       sinanbox_t v1 = sistack_pop();
