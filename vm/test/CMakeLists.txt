@@ -30,7 +30,7 @@ add_run_test(force_marksweep)
 add_run_test(inf_minus_inf)
 
 add_run_test(prim_parse_int)
-add_run_stderr_test(prim_parse_int_bad_radix)
+add_run_test(prim_parse_int_bad_radix)
 add_run_test(prim_get_time)
 add_run_test(prim_is_type)
 add_run_test(prim_is_function_stream)
