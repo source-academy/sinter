@@ -24,8 +24,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
-      - name: install cpp-coveralls
-        run: pip install --user cpp-coveralls
+      - name: install gcovr
+        run: pip install --user gcovr
         if: github.event_name != 'pull_request' && contains(matrix.cmake-args, 'coverage')
       - name: mkdir
         run: mkdir build
@@ -38,12 +38,15 @@ jobs:
       - name: Run tests
         working-directory: build
         run: make CTEST_PARALLEL_LEVEL=$(nproc) CTEST_OUTPUT_ON_FAILURE=1 test
-      - name: Check coverage
+      - name: Generate coverage report
         working-directory: build
-        env:
-          COVERALLS_REPO_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TRAVIS_JOB_ID: ${{ github.run_id }}
-        run: ~/.local/bin/cpp-coveralls -r .. --include vm --include runner --gcov-options '\-lp' -y ../.coveralls.yml
+        run: ~/.local/bin/gcovr --root .. --filter '../vm/' --filter '../runner/' --gcov-suspicious-hits-threshold=0 --lcov coverage.info
+        if: github.event_name != 'pull_request' && contains(matrix.cmake-args, 'coverage')
+      - name: Upload coverage to Coveralls
+        uses: coverallsapp/github-action@v2
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path-to-lcov: build/coverage.info
         if: github.event_name != 'pull_request' && contains(matrix.cmake-args, 'coverage')
   check-headers:
     runs-on: ubuntu-latest
@@ -66,6 +69,8 @@ jobs:
           cache-dependency-path: ./devices/wasm/web/yarn.lock
       - name: Setup Emscripten
         uses: mymindstorm/setup-emsdk@v14
+      - name: Install TypeScript (emcc --emit-tsd needs tsc)
+        run: npm install --global typescript@5
       - name: Install dependencies
         working-directory: devices/wasm/web
         run: yarn install --frozen-lockfile
