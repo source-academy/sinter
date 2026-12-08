@@ -22,10 +22,22 @@ Sinter implements most of Source §3, except:
 
 - Numbers are single-precision floating points. This means that
   `16777216 + 1 === 16777216`.
+- `runtime()` returns the number of milliseconds since the program started
+  (the CLI runner and the web demo each start counting when they start the
+  program), not since 1 January 1970 as `get_time()` does in Source. A
+  single-precision number cannot tell milliseconds apart at that magnitude
+  (the gap between neighbouring values is about two minutes), so only the
+  difference between two readings is meaningful, as in the SICP timing
+  exercises. Results are exact integers up to 1048575 ms (about 17 minutes) and
+  single-precision floating point after that, which keeps millisecond
+  resolution for about 4.6 hours. The host sets the clock through
+  `sinter_get_time_ms`; without it, `runtime()` returns 0.
+- `parse_int` follows JavaScript's `parseInt`: it ignores leading whitespace
+  and trailing characters, accepts a `0x` prefix for radix 16, and returns NaN
+  if there is no digit. The result is a single-precision float if it does not
+  fit an integer.
 - The following primitives are not supported:
   - list_to_string
-  - parse_int
-  - runtime
   - prompt
   - stringify
 
