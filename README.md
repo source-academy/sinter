@@ -1,6 +1,6 @@
 # Sinter
 
-[![Coverage Status](https://coveralls.io/repos/github/source-academy/sinter/badge.svg?branch=master)](https://coveralls.io/github/source-academy/sinter?branch=master)
+[![Coverage Status](https://coveralls.io/repos/github/source-academy/sinter/badge.svg?branch=main)](https://coveralls.io/github/source-academy/sinter?branch=main)
 
 Documentation: <https://docs.sourceacademy.org>.
 
