@@ -1,5 +1,5 @@
 import sinterwasm from "../../build/sinterwasm.js";
-import sinterwasmModule from "../../build/sinterwasm.wasm";
+import sinterwasmModule from "../../build/sinterwasm.wasm?url";
 
 // Adapted from https://gist.github.com/surma/b2705b6cca29357ebea1c9e6e15684cc
 
