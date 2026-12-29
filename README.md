@@ -6,7 +6,7 @@ Documentation: <https://docs.sourceacademy.org>.
 
 Name etymology: <strong>S</strong>VML <strong>inter</strong>preter.
 
-This is an implementation of the Source Virtual Machine Language intended for microcontroller platforms like an Arduino. We follow the [Source VM specification](https://github.com/source-academy/js-slang/wiki/SVML-Specification) as in the js-slang wiki. Use this VM with the [reference compiler](https://github.com/source-academy/js-slang/blob/master/src/vm/svmc.ts).
+This is an implementation of the Source Virtual Machine Language intended for microcontroller platforms like an Arduino. We follow the [Source VM specification](https://github.com/source-academy/js-slang/wiki/SVML-Specification) as in the js-slang wiki. Compile programs for this VM with the [compiler in `tools/compiler`](#compiling-your-own-programs).
 
 For implementation details, see [here](vm/docs/impl.md).
 
@@ -77,11 +77,9 @@ runner/runner ../test_programs/hello_world.svm
 
 ### Compiling your own programs
 
-Use the [SVML compiler CLI utility in js-slang](https://github.com/source-academy/js-slang/blob/master/src/vm/svmc.ts) to compile programs for testing. (A real deployment of Sinter would integrate the compiler in js-slang directly instead.)
+The compiler is in `tools/compiler`. It runs the SVML compiler of an old [js-slang](https://github.com/source-academy/js-slang) release: current releases of js-slang do not include it, so do not move its dependency to js-slang 1 or later. (A real deployment of Sinter would integrate the compiler directly.)
 
-Alternatively, you could also try the [web demo](https://angelsl.github.io/sinter/), which uses Sinter compiled to WASM.
-
-For convenience, we have included a NPM package that exposes the CLI utility.
+Alternatively, you could also try the [web demo](https://source-academy.github.io/sinter/), which uses Sinter compiled to WASM.
 
 Try it out:
 
