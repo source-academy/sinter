@@ -2,17 +2,22 @@ import "./index.css";
 
 import { useState, useEffect, useCallback } from "preact/hooks";
 
-import createContext from "js-slang/dist/createContext";
+import createContextModule from "js-slang/dist/createContext";
 import { parse } from "js-slang/dist/parser/parser";
 import { compileToIns } from "js-slang/dist/vm/svml-compiler";
 import { assemble } from "js-slang/dist/vm/svml-assembler";
 import { stringifyProgram } from "js-slang/dist/vm/util";
 import loadSinterwasm from "./sinterwasm";
-import AceEditor from "react-ace";
+import AceEditorModule from "react-ace";
 import { saveAs } from "file-saver";
 
 import "ace-builds/src-noconflict/mode-javascript";
 import "ace-builds/src-noconflict/theme-monokai";
+
+// Both packages are CommonJS with a `default` export, which a default import
+// gives either as it is or still wrapped, depending on the bundler's interop.
+const createContext = createContextModule.default ?? createContextModule;
+const AceEditor = AceEditorModule.default ?? AceEditorModule;
 
 let stdoutPre = document.createElement("pre");
 stdoutPre.id = "stdout";

@@ -14,17 +14,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
       - name: Setup Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: 20
+          node-version-file: .node-version
           cache: yarn
           cache-dependency-path: ./devices/wasm/web/yarn.lock
       - name: Setup Emscripten
-        uses: mymindstorm/setup-emsdk@v14
-      - name: Install TypeScript (emcc --emit-tsd needs tsc)
-        run: npm install --global typescript@5
+        uses: emscripten-core/setup-emsdk@v16
       - name: Install dependencies
         working-directory: devices/wasm/web
         run: yarn install --frozen-lockfile
@@ -39,7 +37,7 @@ jobs:
         working-directory: devices/wasm/web
         run: yarn build
       - name: Deploy to GitHub Pages
-        uses: peaceiris/actions-gh-pages@v3
+        uses: peaceiris/actions-gh-pages@v4
         with:
           github_token: ${{ secrets.GITHUB_TOKEN }}
           publish_dir: devices/wasm/web/build
