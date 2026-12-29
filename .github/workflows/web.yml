@@ -3,7 +3,6 @@ name: Deploy web demo
 on:
   push:
     branches:
-      - master
       - main
 
 permissions:
