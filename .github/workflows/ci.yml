@@ -90,3 +90,14 @@ jobs:
       - name: Ensure website builds
         working-directory: devices/wasm/web
         run: yarn build
+  # The one check for branch protection to require: matrix jobs can have the same
+  # name once GitHub truncates it. It must run when a job fails, because a skipped
+  # required check does not block a merge.
+  all-checks:
+    if: always()
+    needs: [build, check-headers, web-demo]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fail unless every job succeeded
+        if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') || contains(needs.*.result, 'skipped')
+        run: exit 1
