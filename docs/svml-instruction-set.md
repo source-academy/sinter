@@ -189,7 +189,7 @@ Stack after: …, `<string>: boxed (string)` ■
 
 Pushes the string at the given address onto the stack.
 
-The string at the given address should be null-terminated.
+In the binary format, `<address>` is that of the string's [`Constant` structure](svml-specification.md#constant-structure), not of its first byte. The `Constant` must have type `1`; its data is null-terminated.
 
 #### `pop.g`: pop boxed value from stack
 
