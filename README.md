@@ -6,7 +6,7 @@ Documentation: <https://docs.sourceacademy.org>.
 
 Name etymology: <strong>S</strong>VML <strong>inter</strong>preter.
 
-This is an implementation of the Source Virtual Machine Language intended for microcontroller platforms like an Arduino. We follow the [Source VM specification](https://github.com/source-academy/js-slang/wiki/SVML-Specification) as in the js-slang wiki. Compile programs for this VM with the [compiler in `tools/compiler`](#compiling-your-own-programs).
+This is an implementation of the Source Virtual Machine Language intended for microcontroller platforms like an Arduino. We follow the [Source VM specification](docs/svml-specification.md). Compile programs for this VM with the [compiler in `tools/compiler`](#compiling-your-own-programs).
 
 For implementation details, see [here](vm/docs/impl.md).
 
